@@ -1,0 +1,30 @@
+# PowerShell script to retrieve hardware hash of a USB drive and save it on the same drive
+
+# Function to retrieve USB drive information and generate a basic hash
+function Get-USBHardwareHash {
+    param (
+        [string]$DriveLetter
+    )
+
+    # Get the USB Disk info
+    $disk = Get-WmiObject Win32_DiskDrive | Where-Object { $_.InterfaceType -eq "USB" }
+
+    foreach ($d in $disk) {
+        $partitions = Get-WmiObject Win32_DiskPartition | Where-Object { $_.DiskIndex -eq $d.Index }
+        foreach ($p in $partitions) {
+            $volumes = Get-WmiObject Win32_LogicalDisk | Where-Object { $_.DeviceID -eq $DriveLetter }
+            foreach ($v in $volumes) {
+                # Create a string capturing hardware info to hash
+                $hardwareString = "$($d.Model)-$($d.SerialNumber)-$($p.DeviceID)-$($v.FileSystem)".Trim()
+
+                # Convert to hardware hash using SHA256
+                $hashAlgorithm = [System.Security.Cryptography.SHA256]::Create()
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes($hardwareString)
+                $hashBytes = $hashAlgorithm.ComputeHash($bytes)
+                $hashString = [BitConverter]::ToString($hashBytes) -replace "-", ""
+
+                return $hashString
+            }
+        }
+    }
+}
